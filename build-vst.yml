@@ -1,0 +1,54 @@
+name: Build Afinador Little VST3
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ windows-latest, macos-latest ]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Checkout JUCE 8
+        uses: actions/checkout@v4
+        with:
+          repository: juce-framework/JUCE
+          ref: 8.0.4
+          path: JUCE
+
+      - name: Configure CMake
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DJUCE_DIR=${{ github.workspace }}/JUCE
+
+      - name: Build VST3 and Standalone
+        run: cmake --build build --config Release --target AfinadorLittle_VST3 AfinadorLittle_Standalone -j 4
+
+      - name: Package Windows artifact
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist
+          Copy-Item -Recurse "build/AfinadorLittle_artefacts/Release/VST3/Afinador Little.vst3" dist/
+          Copy-Item "build/AfinadorLittle_artefacts/Release/Standalone/Afinador Little.exe" dist/
+
+      - name: Package macOS artifact
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p dist
+          cp -R "build/AfinadorLittle_artefacts/Release/VST3/Afinador Little.vst3" dist/
+          cp -R "build/AfinadorLittle_artefacts/Release/Standalone/Afinador Little.app" dist/
+
+      - name: Upload Afinador Little artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Afinador-Little-${{ runner.os }}
+          path: dist/
+          retention-days: 30
